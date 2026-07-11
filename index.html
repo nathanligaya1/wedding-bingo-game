@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wedding Bingo</title>
+<style>
+  :root {
+    --gold: #b8935f;
+    --cream: #faf6ef;
+    --ink: #2c2622;
+    --marked: #e8d5b7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    background: linear-gradient(160deg, #f7efe1 0%, #efe2c8 100%);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 12px 60px;
+  }
+  h1 {
+    font-size: 1.9rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin: 4px 0 2px;
+    text-align: center;
+  }
+  .subtitle {
+    font-style: italic;
+    color: #7a6a55;
+    margin-bottom: 18px;
+    text-align: center;
+    font-size: 0.95rem;
+  }
+  .names {
+    text-align: center;
+    font-size: 1.1rem;
+    margin-bottom: 4px;
+    color: var(--gold);
+    font-weight: bold;
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 14px 0 20px;
+  }
+  button, input[type=text] {
+    font-family: inherit;
+    font-size: 0.95rem;
+  }
+  button {
+    background: var(--gold);
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+  }
+  button:active { transform: translateY(1px); }
+  button.secondary {
+    background: transparent;
+    color: var(--gold);
+    border: 1.5px solid var(--gold);
+  }
+  input[type=text] {
+    padding: 9px 12px;
+    border-radius: 6px;
+    border: 1.5px solid var(--gold);
+    width: 200px;
+  }
+  #card {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    width: min(94vw, 480px);
+    aspect-ratio: 1;
+    background: var(--gold);
+    padding: 6px;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  }
+  .cell {
+    background: var(--cream);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    border-radius: 4px;
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    transition: background 0.15s, transform 0.1s;
+    font-weight: 500;
+  }
+  .cell:active { transform: scale(0.96); }
+  .cell.free {
+    background: var(--gold);
+    color: white;
+    font-weight: bold;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .cell.marked:not(.free) {
+    background: var(--marked);
+  }
+  .cell.marked:not(.free)::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 2.5px solid var(--gold);
+    border-radius: 3px;
+    opacity: 0.85;
+  }
+  #winbar {
+    margin-top: 18px;
+    font-size: 1.4rem;
+    font-weight: bold;
+    color: var(--gold);
+    text-align: center;
+    min-height: 1.6rem;
+    letter-spacing: 1px;
+  }
+  #printSection { display: none; }
+  @media print {
+    body { background: white; padding: 0; }
+    .controls, #winbar { display: none !important; }
+    #card { box-shadow: none; page-break-inside: avoid; }
+  }
+  .footer-note {
+    margin-top: 24px;
+    font-size: 0.8rem;
+    color: #9a8b73;
+    text-align: center;
+    max-width: 420px;
+  }
+  .confetti {
+    position: fixed;
+    top: -10px;
+    width: 8px;
+    height: 8px;
+    z-index: 999;
+    pointer-events: none;
+    border-radius: 1px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Wedding Bingo</h1>
+<div class="subtitle">Mark the square when you spot it happening. Five in a row wins!</div>
+<div class="names" id="cardLabel"></div>
+
+<div class="controls">
+  <input type="text" id="playerName" placeholder="Player name (optional)">
+  <button id="newCardBtn">New Card</button>
+  <button class="secondary" id="clearBtn">Clear Marks</button>
+  <button class="secondary" id="printBtn">Print</button>
+</div>
+
+<div id="card"></div>
+<div id="winbar"></div>
+
+<div class="footer-note">Every card is shuffled differently, so no two guests get an identical board — the free space is always in the middle.</div>
+
+<script>
+const PHRASES = [
+  "Someone cries during the vows",
+  "Best man forgets his speech notes",
+  "Kid runs onto the dance floor",
+  "Bride's dress gets stepped on",
+  "Someone takes a photo mid-kiss",
+  "Groom tears up",
+  "Awkward silence during toast",
+  "Someone says “finally!”",
+  "Bouquet toss chaos",
+  "Someone spills a drink",
+  "DJ plays a song everyone knows",
+  "Parents dance together",
+  "Someone loses a shoe on the dance floor",
+  "A speech runs way too long",
+  "Someone proposes a toast with no warning",
+  "Phone goes off during ceremony",
+  "Officiant cracks a joke",
+  "Someone does the splits",
+  "A grandparent steals the show",
+  "Someone forgets the rings (briefly)",
+  "Flower girl refuses to walk",
+  "Rain or wind interrupts outdoor moment",
+  "Someone sings along too loud",
+  "Couple's first dance is a surprise routine",
+  "Someone brings up an inside joke in a speech",
+  "A pet makes an appearance",
+  "Cake gets smashed in someone's face",
+  "Someone starts a chant or clap-along",
+  "Table runs out of napkins",
+  "Someone gets emotional over the playlist",
+  "A groomsman loses his boutonniere",
+  "Guest wears white by accident (oops)",
+  "Someone asks “who's catching the bouquet” twice",
+  "Video call-in from someone who couldn't make it",
+  "Someone compliments the venue loudly",
+  "A slow clap breaks out"
+];
+
+const FREE = "FREE★SPACE";
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+let board = [];
+let marked = new Array(25).fill(false);
+
+function buildCard() {
+  const chosen = shuffle(PHRASES).slice(0, 24);
+  chosen.splice(12, 0, FREE);
+  board = chosen;
+  marked = board.map(t => t === FREE);
+  render();
+  document.getElementById('winbar').textContent = '';
+  const name = document.getElementById('playerName').value.trim();
+  document.getElementById('cardLabel').textContent = name ? `${name}'s Card` : '';
+}
+
+function render() {
+  const cardEl = document.getElementById('card');
+  cardEl.innerHTML = '';
+  board.forEach((text, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (text === FREE ? ' free' : '') + (marked[i] ? ' marked' : '');
+    cell.textContent = text;
+    cell.addEventListener('click', () => {
+      if (text === FREE) return;
+      marked[i] = !marked[i];
+      cell.classList.toggle('marked');
+      checkWin();
+    });
+    cardEl.appendChild(cell);
+  });
+}
+
+function checkWin() {
+  const lines = [];
+  for (let r = 0; r < 5; r++) lines.push([0,1,2,3,4].map(c => r*5+c));
+  for (let c = 0; c < 5; c++) lines.push([0,1,2,3,4].map(r => r*5+c));
+  lines.push([0,6,12,18,24]);
+  lines.push([4,8,12,16,20]);
+
+  const won = lines.some(line => line.every(idx => marked[idx]));
+  const winbar = document.getElementById('winbar');
+  if (won) {
+    winbar.textContent = '🎉 BINGO! 🎉';
+    launchConfetti();
+  } else {
+    winbar.textContent = '';
+  }
+}
+
+function launchConfetti() {
+  const colors = ['#b8935f', '#e8d5b7', '#f4a261', '#e76f51', '#faf6ef'];
+  for (let i = 0; i < 60; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    c.style.transform = `rotate(${Math.random()*360}deg)`;
+    document.body.appendChild(c);
+    const duration = 2200 + Math.random() * 1500;
+    c.animate([
+      { transform: `translateY(0) rotate(0deg)`, opacity: 1 },
+      { transform: `translateY(${window.innerHeight + 40}px) rotate(${360 + Math.random()*360}deg)`, opacity: 0.9 }
+    ], { duration, easing: 'ease-in' });
+    setTimeout(() => c.remove(), duration);
+  }
+}
+
+document.getElementById('newCardBtn').addEventListener('click', buildCard);
+document.getElementById('clearBtn').addEventListener('click', () => {
+  marked = board.map(t => t === FREE);
+  render();
+  document.getElementById('winbar').textContent = '';
+});
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+document.getElementById('playerName').addEventListener('input', () => {
+  const name = document.getElementById('playerName').value.trim();
+  document.getElementById('cardLabel').textContent = name ? `${name}'s Card` : '';
+});
+
+buildCard();
+</script>
+
+</body>
+</html>
